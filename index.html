@@ -76,7 +76,7 @@ button:disabled{opacity:.4;cursor:not-allowed}
     <h2 id="customTitle" style="font-size:18px"></h2>
     <div id="customList"></div>
     <div class="sub" style="margin-top:12px">대략적인 가이드이며, 대화 흐름에 따라 달라질 수 있습니다. 답변을 미리 적을 필요는 없습니다.</div>
-    <div style="margin-top:12px"><button type="button" class="ghost" id="pdfBtn">질문 PDF로 저장</button> <span class="sub" id="pdfMsg"></span></div>
+    <div style="margin-top:12px"><button type="button" class="ghost" id="pdfBtn">PDF로 저장</button> <button type="button" class="ghost" id="wordBtn">Word로 저장</button> <span class="sub" id="pdfMsg"></span></div>
   </div>
 
   <label for="name">성함 *</label><input type="text" id="name" autocomplete="name">
@@ -100,12 +100,13 @@ button:disabled{opacity:.4;cursor:not-allowed}
     <div style="margin-top:8px"><button type="button" id="copyBtn">내용 복사</button> <span class="sub" id="copyMsg"></span></div>
   </div>
 </section>
-<div style="text-align:right;margin-top:30px;font-size:11px;color:var(--mute)">v3</div>
+<div style="text-align:right;margin-top:30px;font-size:11px;color:var(--mute)">v3.1</div>
 </main>
 
 <script src="config.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js"></script>
 <script>
 const ENDPOINT=(typeof FORM_ENDPOINT!=="undefined")?FORM_ENDPOINT:"";   // set in config.js
 const HOST_EMAIL="jakin.choi@gmail.com";
@@ -199,6 +200,33 @@ $("pdfBtn").onclick=async()=>{
   }catch(e){msg.textContent="PDF를 만들지 못했습니다."}
   finally{stage.remove();$("pdfBtn").disabled=false}
 };
+
+// --- Word (.docx) download ---
+function buildDocx(D,guest,INFO,parseQ){
+  const {Document,Paragraph,TextRun,UnderlineType}=D;
+  const F={ascii:"Malgun Gothic",eastAsia:"Malgun Gothic",hAnsi:"Malgun Gothic"};
+  const run=(t,o)=>new TextRun(Object.assign({text:t,font:F},o||{}));
+  const kids=[];
+  kids.push(new Paragraph({spacing:{after:60},children:[run("JAKIN PODCAST",{size:18,color:"A4863D",characterSpacing:40})]}));
+  kids.push(new Paragraph({spacing:{after:120},children:[run("인터뷰 안내",{size:44,bold:true,color:"1F4A3A"})]}));
+  if(guest.n)kids.push(new Paragraph({spacing:{after:240},children:[run("게스트: "+guest.n,{size:24,color:"7D6428"})]}));
+  INFO.forEach(f=>kids.push(new Paragraph({spacing:{after:80},tabStops:[{type:"left",position:1500}],children:[run(f[0],{bold:true,color:"1F4A3A",size:22}),run("\t"+f[1],{size:22})]})));
+  if(guest.q.length){
+    kids.push(new Paragraph({spacing:{before:400,after:160},border:{bottom:{style:"single",size:8,color:"A4863D",space:4}},children:[run((guest.n?guest.n+"님을 위한 ":"")+"인터뷰 질문",{size:32,bold:true,color:"1F4A3A"})]}));
+    let n=0;
+    guest.q.map(parseQ).forEach(p=>{
+      if(p.t){n=0;kids.push(new Paragraph({spacing:{before:360,after:120},keepNext:true,children:[run(p.x,{bold:true,size:26,color:"1F4A3A",underline:{type:UnderlineType.SINGLE,color:"A4863D"}})]}))}
+      else{n++;kids.push(new Paragraph({spacing:{after:140},indent:{left:420,hanging:420},children:[run(n+".\t"+p.x,{size:22})]}))}});
+    kids.push(new Paragraph({spacing:{before:360},children:[run("대략적인 가이드이며, 대화 흐름에 따라 달라질 수 있습니다.",{size:20,color:"5E6B64"})]}));
+  }
+  return new Document({creator:"Jakin Podcast",title:"인터뷰 안내",sections:[{properties:{page:{margin:{top:1134,bottom:1134,left:1304,right:1304}}},children:kids}]});
+}
+$("wordBtn").onclick=async()=>{const msg=$("pdfMsg");msg.textContent="";
+  if(!window.docx){msg.textContent="Word 도구를 불러오지 못했습니다.";return}
+  try{const blob=await window.docx.Packer.toBlob(buildDocx(window.docx,guest,INFO,parseQ));
+    const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="interview-guide"+(guest.n?"-"+guest.n.replace(/\s+/g,"-"):"")+".docx";
+    document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000)}
+  catch(e){msg.textContent="Word 파일을 만들지 못했습니다."}};
 </script>
 </body>
 </html>
